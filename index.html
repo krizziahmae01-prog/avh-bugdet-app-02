@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Avh Budget App</title>
+<style>
+  body { font-family: Arial, sans-serif; text-align: center; background: #f2f2f2; padding: 20px; margin: 0; }
+  .card { background: white; max-width: 450px; margin: auto; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+  h1 { color: #2a7a5b; margin-bottom: 5px; }
+  .subtitle { color: #666; font-size: 13px; margin-bottom: 20px; }
+  label { display: block; margin: 12px 0; font-weight: bold; text-align: left; }
+  input { padding: 10px; width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; margin-top: 5px; }
+  button { padding: 11px 18px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin: 5px; font-size: 14px; }
+  .save { background: #2a7a5b; color: white; }
+  .clear { background: #eee; color: #333; }
+  .green { color: #2a7a5b; }
+  .red { color: #d32f2f; }
+  #history { text-align: left; font-size: 14px; margin-top: 15px; }
+  .hist-item { background: #f9f9f9; padding: 10px; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid #2a7a5b; }
+  .margin { color: #666; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Avh Budget App</h1>
+  <div class="subtitle">AVH - Apo View Hotel | 2027 Target (BudNY) | RMGT Finals</div>
+
+  <h2>Revenue</h2>
+  <label>Rooms Revenue:<input type="number" id="rooms" value="0"></label>
+  <label>Food Revenue:<input type="number" id="food" value="0"></label>
+  <label>Beverage Revenue:<input type="number" id="beverage" value="0"></label>
+  <label>Other Revenue:<input type="number" id="other" value="0"></label>
+
+  <h2>Expenses</h2>
+  <label>Total Expenses:<input type="number" id="expenses" value="0"></label>
+
+  <button class="save" onclick="saveEntry()">💾 Save Entry</button>
+  <button class="clear" onclick="clearAll()">Clear History</button>
+  <p id="status" style="color:green; font-size:13px; min-height:18px;"></p>
+
+  <hr>
+  <h2>Total Revenue: <span id="totalRevenue">₱0.00</span></h2>
+  <h2>Profit: <span id="profit">₱0.00</span></h2>
+  <p class="margin" id="margin"></p>
+
+  <hr>
+  <h3>Saved History</h3>
+  <div id="history"><i>No saved entries yet</i></div>
+</div>
+
+<script>
+  const ids = ["rooms","food","beverage","other","expenses"];
+
+  function format(n){
+    return "₱" + Number(n).toLocaleString("en-PH",{minimumFractionDigits:2});
+  }
+
+  function calculate(){
+    let vals = {};
+    ids.forEach(id => vals[id] = Number(document.getElementById(id).value) || 0);
+    let total = vals.rooms + vals.food + vals.beverage + vals.other;
+    let profit = total - vals.expenses;
+    let margin = total > 0 ? (profit / total * 100).toFixed(1) : 0;
+
+    document.getElementById("totalRevenue").textContent = format(total);
+    let pEl = document.getElementById("profit");
+    pEl.textContent = format(profit);
+    pEl.className = profit >= 0 ? "green" : "red";
+    document.getElementById("margin").textContent = "Profit Margin: " + margin + "% | Expenses: " + format(vals.expenses);
+
+    // AUTO-SAVE - hindi mawawala pag refresh
+    localStorage.setItem("avh_current", JSON.stringify(vals));
+    return { ...vals, total, profit };
+  }
+
+  function saveEntry(){
+    let data = calculate();
+    let history = JSON.parse(localStorage.getItem("avh_history") || "[]");
+    history.unshift({ ...data, date: new Date().toLocaleString() });
+    localStorage.setItem("avh_history", JSON.stringify(history));
+    document.getElementById("status").textContent = "Saved! ✅";
+    setTimeout(()=> document.getElementById("status").textContent="", 2000);
+    showHistory();
+  }
+
+  function showHistory(){
+    let history = JSON.parse(localStorage.getItem("avh_history") || "[]");
+    let div = document.getElementById("history");
+    if(history.length===0){ div.innerHTML="<i>No saved entries yet</i>"; return; }
+    div.innerHTML = history.map(h => `
+      <div class="hist-item">
+        <b>${h.date}</b><br>
+        Revenue: ${format(h.total)} | Expenses: ${format(h.expenses)}<br>
+        Profit: <b style="color:${h.profit>=0?'#2a7a5b':'#d32f2f'}">${format(h.profit)}</b>
+      </div>`).join("");
+  }
+
+  function clearAll(){
+    if(confirm("Delete all history?")){
+      localStorage.removeItem("avh_history");
+      localStorage.removeItem("avh_current");
+      showHistory();
+      ids.forEach(id => document.getElementById(id).value = 0);
+      calculate();
+    }
+  }
+
+  // LOAD saved inputs pag binalikan yung site
+  let saved = JSON.parse(localStorage.getItem("avh_current") || "{}");
+  ids.forEach(id => { if(saved[id]!=null) document.getElementById(id).value = saved[id]; });
+
+  ids.forEach(id => document.getElementById(id).addEventListener("input", calculate));
+  calculate();
+  showHistory();
+</script>
+</body>
+</html>
